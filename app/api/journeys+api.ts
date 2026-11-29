@@ -38,14 +38,17 @@ export async function GET(request: Request): Promise<Response> {
   const devices = installs.map((r) => r.device);
   if (!devices.length) return Response.json({ ok: true, days, n: 0 });
   // toate evenimentele acestor telefoane: loturi de 50 de device-uri, paginat (un telefon activ are sute de evenimente)
-  const all: Ev[] = [];
-  for (let i = 0; i < devices.length; i += 50) {
+  const all: Ev[] = []; const errors: string[] = [];
+  // loturi de 20 de telefoane (29 nov 2026: la 50 interogarea depășea timeout-ul și telefoanele recente apăreau fără evenimente)
+  for (let i = 0; i < devices.length; i += 20) {
     for (let from = 0; ; from += 1000) {
-      const { data } = await admin.from("events").select("device, name, props, country, platform, build, source, t").in("device", devices.slice(i, i + 50)).order("t", { ascending: true }).range(from, from + 999);
+      const { data, error } = await admin.from("events").select("device, name, props, country, platform, build, source, t").in("device", devices.slice(i, i + 20)).gte("t", since).order("t", { ascending: true }).range(from, from + 999);
+      if (error) { errors.push(`${i}: ${error.message}`); break; }
       for (const e of (data ?? []) as Ev[]) all.push(e);
       if (!data || data.length < 1000) break;
     }
   }
+  const { count: total } = await admin.from("events").select("id", { count: "exact", head: true }).gte("t", new Date(Date.now() - 864e5).toISOString());
   const byDev = new Map<string, Ev[]>();
   for (const e of all) { const a = byDev.get(e.device); if (a) a.push(e); else byDev.set(e.device, [e]); }
 
@@ -96,6 +99,6 @@ export async function GET(request: Request): Promise<Response> {
   for (const [k, v] of Object.entries(agg)) if (k.startsWith("by")) out[k] = fmt(v as Record<string, { n: number; back: number }>);
   // de ce nu merge plata (26 nov 2026): motivele din pay_fail / pay_prices eșuate, cu țara și platforma
   out.payIssues = all.filter((e) => e.name === "pay_fail" || (e.name === "pay_prices" && e.props?.ok === false) || e.name === "purchase").map((e) => ({ t: e.t.slice(5, 16), d: e.device.slice(0, 6), c: e.country, p: e.platform, b: e.build, name: e.name, props: e.props }));
-  out.legend = SHORT; out.devices = rows;
+  out.errors = errors; out.events_24h = total; out.legend = SHORT; out.devices = rows;
   return Response.json(out, { headers: { "cache-control": "no-store" } });
 }
