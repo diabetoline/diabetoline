@@ -25,6 +25,19 @@ export async function POST(): Promise<Response> {
   const g = (d: Record<string, unknown>, k: string) => ((d.funnel as F | null)?.[k]?.devices ?? 0);
   const ret = (d7.retention as { cohort: number; d1: number } | null) ?? { cohort: 0, d1: 0 };
   const flags: string[] = [];
+  // 29 nov 2026: raportările din comunitate nu mai dau push pe ntfy (Alex: doar plățile) — apar aici, în raportul zilnic
+  try {
+    const key = process.env.SUPABASE_SERVICE_KEY;
+    if (key) {
+      const admin = createClient(process.env.SUPABASE_URL ?? "https://boxyorzzmvjezaspestt.supabase.co", key, { auth: { persistSession: false } });
+      const [{ count: a }, { count: b }] = await Promise.all([
+        admin.from("product_comments").select("id", { count: "exact", head: true }).eq("hidden", true),
+        admin.from("community_posts").select("id", { count: "exact", head: true }).eq("hidden", true),
+      ]);
+      const n = (a ?? 0) + (b ?? 0);
+      if (n > 0) flags.push(`${n} raportări în comunitate așteaptă în pagina de moderare (/api/moderate?token=…).`);
+    }
+  } catch { /* fără */ }
   if ((d1.installs as number) === 0 && (d7.installs as number) > 20) flags.push("Zero instalări ieri, deși în ultimele 7 zile au fost — verifică magazinele.");
   if (g(d1, "scan_result") === 0 && g(d7, "scan_result") > 30) flags.push("Nicio scanare reușită ieri — serverul sau Open Food Facts pot fi căzute.");
   if (g(d7, "paywall_view") >= 30 && g(d7, "purchase") === 0) flags.push("Paywall-ul a fost văzut de ≥ 30 de oameni în 7 zile și nimeni n-a plătit — verifică prețurile/RevenueCat.");

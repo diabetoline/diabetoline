@@ -24,47 +24,25 @@ async function push(title: string, message: string, tags: string, priority = 3):
 }
 
 /** Numărul de instalări de azi (ora României), ca să știm a câta e și dacă am depășit pragul. */
-async function installsToday(): Promise<number> {
-  const key = process.env.SUPABASE_SERVICE_KEY; if (!key) return 0;
-  try {
-    const db = createClient(SB_URL, key, { auth: { persistSession: false } });
-    const now = new Date(); const ro = new Date(now.getTime() + 2 * 3600e3); // UTC+2 (iarna)
-    const start = new Date(Date.UTC(ro.getUTCFullYear(), ro.getUTCMonth(), ro.getUTCDate()) - 2 * 3600e3).toISOString();
-    const { count } = await db.from("events").select("id", { count: "exact", head: true }).eq("name", "app_install").gte("t", start);
-    return count ?? 0;
-  } catch { return 0; }
-}
 
-/** Chemată după ce evenimentele au fost scrise; nu aruncă niciodată. */
+/** Chemată după ce evenimentele au fost scrise; nu aruncă niciodată.
+ * 29 nov 2026 (Alex: „la ntfy doar abonamente plătite noi, nimic altceva”): singura alertă e `purchase`. */
 export async function alertOnEvents(rows: Row[]): Promise<void> {
-  const installs = rows.filter((r) => r.name === "app_install");
-  const others = rows.filter((r) => ["trial_start", "purchase", "family_linked", "feedback_sent"].includes(r.name));
-  if (installs.length) {
-    const n = await installsToday(); // include și cele tocmai scrise
-    const src = installs[0].source && installs[0].source !== "organic" ? ` · din ${installs[0].source}` : "";
-    if (n <= BURST) {
-      await push(`Instalare nouă · a ${n}-a azi`, `${flag(installs[0].country)} · ${plat(installs[0].platform)}${src}`, "inbox_tray", 3);
-    } else if (n % 10 === 0) {
-      await push(`${n} instalări azi`, `ultima: ${flag(installs[0].country)} · ${plat(installs[0].platform)}${src}`, "chart_with_upwards_trend", 3);
-    }
-  }
-  for (const r of others) {
+  for (const r of rows) {
     if (r.name === "purchase") await push("💰 Abonament nou!", `${flag(r.country)} · ${plat(r.platform)} · ${String(r.props.plan ?? "")}`, "moneybag", 4);
-    else if (r.name === "trial_start") await push("Probă pornită", `${flag(r.country)} · ${plat(r.platform)}`, "hourglass_flowing_sand", 2);
-    else if (r.name === "family_linked") await push("Familie legată", `${flag(r.country)} · ${plat(r.platform)}`, "family", 3);
-    else if (r.name === "feedback_sent") await push("Sugestie nouă în aplicație", `${flag(r.country)} — vezi Supabase → feedback`, "speech_balloon", 3);
   }
 }
 
 /** Notificare de test (ruta /api/ping). */
 export async function testPush(): Promise<boolean> {
   try {
-    const r = await fetch(`${NTFY}/${TOPIC}`, { method: "POST", headers: { Title: "Diabetoline · test", Tags: "white_check_mark", "Content-Type": "text/plain; charset=utf-8" }, body: "Alertele merg. De acum primești aici instalările, probele și plățile." });
+    const r = await fetch(`${NTFY}/${TOPIC}`, { method: "POST", headers: { Title: "Diabetoline · test", Tags: "white_check_mark", "Content-Type": "text/plain; charset=utf-8" }, body: "Alertele merg. De acum primești aici doar abonamentele plătite noi." });
     return r.ok;
   } catch { return false; }
 }
 
 /** Raportare în comunitate (22 nov 2026): Alex află imediat și vede coada la /api/moderate. */
 export async function notifyModeration(commentId: number, excerpt: string): Promise<void> {
-  await push("Comentariu raportat", `${excerpt.slice(0, 140)}\n→ verifică în pagina de moderare (#${commentId})`, "warning", 4);
+  // 29 nov 2026: fără push la raportări (Alex vrea pe ntfy doar plățile); raportările rămân în /api/moderate și în raportul zilnic pe email
+  void commentId; void excerpt;
 }
