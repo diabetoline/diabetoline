@@ -51,13 +51,15 @@ export default function ScanScreen() {
     if (!asked.current) { asked.current = true; track("scan_open", { cam: perm.granted ? "ok" : "denied" }); }
     if (!perm.granted && !perm.canAskAgain && !denied.current) { denied.current = true; track("camera_denied"); }
   }, [perm]);
+  const [torch, setTorch] = useState(false);
   const [slow, setSlow] = useState(false); const readAny = useRef(false);
   useEffect(() => {
     if (!perm?.granted) return;
-    const id = setTimeout(() => { if (!readAny.current) { setSlow(true); track("scan_timeout"); } }, 8000);
-    return () => clearTimeout(id);
+    // 29 nov 2026: 116 din 224 de telefoane nu prindeau niciun cod în 8 s → sfatul la 5 s, lanterna pornită singură la 10 s
+    const id = setTimeout(() => { if (!readAny.current) { setSlow(true); track("scan_timeout", { s: 5 }); } }, 5000);
+    const id2 = setTimeout(() => { if (!readAny.current) { setTorch(true); track("scan_timeout", { s: 10, torch: true }); } }, 10000);
+    return () => { clearTimeout(id); clearTimeout(id2); };
   }, [perm?.granted]);
-  const [torch, setTorch] = useState(false);
   const [typing, setTyping] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -134,7 +136,7 @@ export default function ScanScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       {perm?.granted ? (focused ? (
         <CameraView style={StyleSheet.absoluteFill} facing="back" autofocus="on" enableTorch={torch}
-          barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e", "code128"] }} onBarcodeScanned={onScan} />
+          barcodeScannerSettings={{ barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e", "code128", "code39", "itf14"] }} onBarcodeScanned={onScan} />
       ) : null) : perm == null ? null : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 14 }}>
           <Hint style={{ textAlign: "center", color: "#fff" }}>{s.cam_denied}</Hint>
@@ -201,8 +203,9 @@ export default function ScanScreen() {
                 ) : (
                   <View style={{ gap: 8, marginTop: 10 }}>
                     {/* „N-are cod” vizibil ca buton (Alex, 15 nov 2026): pâine, fructe, legume, cântar; unul sub altul ca să fie egale la orice mărime de text */}
+                    {slow && !hits.length ? <Button title={"⌨️ " + s.type_short} onPress={() => setTyping(true)} /> : null}
                     <Button title={"🍎 " + s.basics_btn} kind="soft" onPress={() => router.push({ pathname: "/basics", params: { from: "scan" } })} />
-                    <Button title={"⌨️ " + s.type_short} kind="soft" onPress={() => setTyping(true)} />
+                    {slow && !hits.length ? null : <Button title={"⌨️ " + s.type_short} kind="soft" onPress={() => setTyping(true)} />}
                   </View>
                 )}
               </>

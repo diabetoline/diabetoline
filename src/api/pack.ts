@@ -27,7 +27,9 @@ export async function refreshPack(): Promise<void> {
   const cc = packCountry();
   try {
     const f = fileFor(cc);
-    const fresh = f.exists && f.modificationTime != null && Date.now() - f.modificationTime * 1000 < MAX_AGE && (f.size ?? 0) > 1000;
+    // modificationTime vine în ms în API-ul nou (29 nov 2026: cu „* 1000” fișierul părea mereu proaspăt și nu se mai reîmprospăta niciodată)
+    const mt = f.exists ? f.modificationTime ?? 0 : 0; const mtMs = mt > 1e12 ? mt : mt * 1000;
+    const fresh = f.exists && mt > 0 && Date.now() - mtMs < MAX_AGE && (f.size ?? 0) > 1000;
     if (fresh) return;
     const r = await fetch(`${API}/pack/${cc}.json`);
     if (!r.ok) return;

@@ -45,7 +45,8 @@ def main(limit, specs):
             if not code or (carbs is None and sugars is None): continue
             scans = num(row.get("unique_scans_n")) or 0
             # pragul minim: nu merită să încărcăm telefonul cu produse pe care nu le scanează nimeni
-            if scans < 2: continue
+            # (29 nov 2026) sub 2 scanări intră doar în țările cu limită mărită (RO=20000): acolo vrem acoperire, nu doar popularitate
+            if scans < 2 and not any(limits[cc] > limit for cc in mine): continue
             slim = {"code": code}
             for k in ("product_name", "brands", "quantity", "labels"):
                 v = row.get(k)
@@ -64,6 +65,7 @@ def main(limit, specs):
             sq = num(row.get("serving_quantity"))
             if sq is not None: slim["serving_quantity"] = sq
             for cc in mine:
+                if scans < 2 and limits[cc] <= limit: continue
                 h = heaps[cc]; item = (scans, kept, slim)
                 if len(h) < limits[cc]: heapq.heappush(h, item)
                 elif scans > h[0][0]: heapq.heapreplace(h, item)

@@ -4,6 +4,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { readLabel, type LabelError } from "../../src/api/label";
+import { track } from "../../src/analytics";
 import { lastDetail } from "../../src/api/vision";
 import { shareProduct } from "../../src/api/lookup";
 import { estimateGi } from "../../src/engine/gi";
@@ -42,6 +43,7 @@ export default function AddProduct() {
     if (!pic?.uri) return;
     setShot(pic.uri); setStep("reading");
     const r = await readLabel(pic.uri, state.lang);
+    track("label_read", { ok: r.ok });
     if (!r.ok) { setErr(r.error); setStep("error"); return; }
     const d = r.data;
     if (d.name && !name) setName(d.name);
@@ -59,7 +61,7 @@ export default function AddProduct() {
     const p: Product = { code, name: nm, brand: brand.trim() || undefined, carbs100: c, sugars100: su, fiber100: f,
       serving: num(serving) > 0 ? num(serving) : undefined, unit, ingredients: ing, categories: [], claims: findClaims(nm),
       gi: gi.gi, giSource: gi.source, source: "user" };
-    addUserProduct(p); shareProduct(p, state.lang);
+    addUserProduct(p); shareProduct(p, state.lang); track("label_saved");
     router.replace({ pathname: "/product/[code]", params: { code, from: from ?? "" } });
   };
 
