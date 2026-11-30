@@ -39,14 +39,16 @@ export async function GET(request: Request): Promise<Response> {
   if (!devices.length) return Response.json({ ok: true, days, n: 0 });
   // toate evenimentele acestor telefoane: loturi de 50 de device-uri, paginat (un telefon activ are sute de evenimente)
   const all: Ev[] = []; const errors: string[] = [];
-  // loturi de 20 de telefoane (29 nov 2026: la 50 interogarea depășea timeout-ul și telefoanele recente apăreau fără evenimente)
-  for (let i = 0; i < devices.length; i += 20) {
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await admin.from("events").select("device, name, props, country, platform, build, source, t").in("device", devices.slice(i, i + 20)).gte("t", since).order("t", { ascending: true }).range(from, from + 999);
-      if (error) { errors.push(`${i}: ${error.message}`); break; }
-      for (const e of (data ?? []) as Ev[]) all.push(e);
-      if (!data || data.length < 1000) break;
-    }
+  // 30 nov 2026: o singură trecere prin evenimentele ferestrei, paginată după timp (loturile pe telefoane depășeau timpul funcției)
+  const want = new Set(devices);
+  let cursor = since;
+  for (let page = 0; page < 60; page++) {
+    const { data, error } = await admin.from("events").select("device, name, props, country, platform, build, source, t").gte("t", cursor).neq("device", "server-ai").order("t", { ascending: true }).limit(1000);
+    if (error) { errors.push(`${page}: ${error.message}`); break; }
+    const rows = (data ?? []) as Ev[];
+    for (const e of rows) if (want.has(e.device)) all.push(e);
+    if (rows.length < 1000) break;
+    const last = rows[rows.length - 1].t; if (last === cursor) break; cursor = last;
   }
   const { count: total } = await admin.from("events").select("id", { count: "exact", head: true }).gte("t", new Date(Date.now() - 864e5).toISOString());
   const byDev = new Map<string, Ev[]>();
