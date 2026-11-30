@@ -99,6 +99,22 @@ export async function GET(request: Request): Promise<Response> {
   for (const [k, v] of Object.entries(agg)) if (k.startsWith("by")) out[k] = fmt(v as Record<string, { n: number; back: number }>);
   // de ce nu merge plata (26 nov 2026): motivele din pay_fail / pay_prices eșuate, cu țara și platforma
   out.payIssues = all.filter((e) => e.name === "pay_fail" || (e.name === "pay_prices" && e.props?.ok === false) || e.name === "purchase").map((e) => ({ t: e.t.slice(5, 16), d: e.device.slice(0, 6), c: e.country, p: e.platform, b: e.build, name: e.name, props: e.props }));
-  out.errors = errors; out.events_24h = total; out.legend = SHORT; out.devices = rows;
+  // după probă (30 nov 2026, Alex: „ar fi trebuit să am multe abonamente”): ce fac cei instalați acum ≥ 6 zile după ziua 5
+  const after = { cohort: 0, opened: 0, paywall: 0, paywall_locked: 0, stay_free: 0, pay_fail: 0, purchase: 0, scanned: 0, gated: {} as Record<string, number>, builds: {} as Record<string, number> };
+  for (const ins of installs) {
+    const t0 = new Date(ins.t).getTime(); if (t0 > Date.now() - 6 * 864e5) continue;
+    const evs = byDev.get(ins.device) ?? []; const late = evs.filter((e) => new Date(e.t).getTime() >= t0 + 5 * 864e5);
+    after.cohort++; const b = evs[0]?.build ?? "?"; after.builds[b] = (after.builds[b] ?? 0) + 1;
+    if (!late.length) continue;
+    after.opened++;
+    const names = new Set(late.map((e) => e.name));
+    if (names.has("paywall_view")) after.paywall++;
+    if (late.some((e) => e.name === "paywall_view" && e.props?.locked === true)) after.paywall_locked++;
+    for (const e of late) if (e.name === "paywall_view") { const f = String(e.props?.from ?? "?"); after.gated[f] = (after.gated[f] ?? 0) + 1; }
+    if (names.has("stay_free")) after.stay_free++; if (names.has("pay_fail")) after.pay_fail++; if (names.has("purchase")) after.purchase++; if (names.has("scan_result")) after.scanned++;
+  }
+  out.afterTrial = after;
+  out.errors = errors; out.events_24h = total; out.legend = SHORT;
+  if (!new URL(request.url).searchParams.get("summary")) out.devices = rows;
   return Response.json(out, { headers: { "cache-control": "no-store" } });
 }
