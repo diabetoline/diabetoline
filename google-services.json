@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "737267086100",
+    "project_id": "diabetoline",
+    "storage_bucket": "diabetoline.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:737267086100:android:71ef16014b29fe308d0801",
+        "android_client_info": {
+          "package_name": "com.curalife.diabetoline"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBALWXXH75jPUigTrO_CIwKBxuKoSfLxvg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
