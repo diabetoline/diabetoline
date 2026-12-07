@@ -8,6 +8,7 @@
  * Blocările/interdicțiile/raportările sunt în /api/community (aceleași tabele).
  */
 import { admin, cleanBadges, cleanDevice, cleanName, cleanText, moderate, photosFor } from "./community+api";
+import { sendPush } from "../../src/server/push";
 import { lang2, translateMany } from "../../src/server/translate";
 
 /** Sub câte postări locale pe săptămână se arată „Din alte țări” (Alex, 23 nov 2026: „pe țară + din alte țări”). */
@@ -23,8 +24,7 @@ async function pushReply(db: NonNullable<ReturnType<typeof admin>>, postId: numb
     const { data: tok } = await db.from("push_tokens").select("token, lang").eq("device", p.device).maybeSingle();
     if (!tok?.token) return;
     const lang = (tok.lang ?? "ro").slice(0, 2); const title = (REPLY_TITLE[lang] ?? REPLY_TITLE.ro)(fromName);
-    await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify([{ to: tok.token, title, body: text.slice(0, 120), sound: "default", channelId: "reminders", data: { kind: "community", id: postId } }]) });
+    await sendPush([{ to: tok.token, title, body: text.slice(0, 120), sound: "default", channelId: "reminders", data: { kind: "community", id: postId } }]);
     await db.from("community_posts").update({ last_push_at: new Date().toISOString() }).eq("id", postId);
   } catch { /* push-ul nu e critic */ }
 }

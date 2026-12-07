@@ -3,7 +3,7 @@
  * sunt permise) și la schimbarea opțiunii „Oferte de la Diabetoline” din Setări. Serverul trimite cel mult 2 pe săptămână.
  */
 import * as Notifications from "expo-notifications";
-import Constants from "expo-constants";
+import { getPushToken } from "./pushToken";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { deviceId, track } from "./analytics";
@@ -21,8 +21,7 @@ export async function registerPush(lang: string, offers: boolean, force = false)
     const prev = last ? (JSON.parse(last) as { t: number; offers: boolean; lang: string }) : null;
     if (!force && prev && prev.offers === offers && prev.lang === lang && Date.now() - prev.t < 7 * 864e5) return;
     const device = deviceId(); if (!device) return;
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    const token = await getPushToken(); if (!token) return;
     const r = await fetch(`${API}/api/push-register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ device, token, lang, country: deviceRegion(), platform: Platform.OS, offers }) });
     if (r.ok) { await AsyncStorage.setItem(KEY, JSON.stringify({ t: Date.now(), offers, lang })); if (!prev) track("push_registered", { offers }); }
   } catch {}

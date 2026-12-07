@@ -6,6 +6,7 @@
  * GET ?token= — câte telefoane sunt eligibile acum (fără a trimite).
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { sendPush } from "../../src/server/push";
 import { authorized } from "./stats+api";
 const SB_URL = process.env.SUPABASE_URL ?? "https://boxyorzzmvjezaspestt.supabase.co";
 const WEEK = 7 * 864e5;
@@ -58,8 +59,7 @@ export async function POST(request: Request): Promise<Response> {
     const chunk = rows.slice(i, i + 100);
     const msgs = chunk.map((r) => ({ to: r.token, title: pick(b.title!, r.lang), body: pick(b.body!, r.lang), sound: "default", channelId: "reminders", data: { kind: "offer", url: b.url, id } }));
     try {
-      const res = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(msgs) });
-      const j = (await res.json().catch(() => ({}))) as { data?: { status: string; message?: string }[] };
+      const j = await sendPush(msgs);
       const ok = chunk.filter((_, k) => j.data?.[k]?.status === "ok");
       sent += ok.length;
       for (const [k, d] of (j.data ?? []).entries()) if (d.status !== "ok" && errors.length < 10) errors.push(`${chunk[k].device}: ${d.message ?? d.status}`);

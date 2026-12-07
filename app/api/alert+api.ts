@@ -4,6 +4,7 @@
  * Serverul verifică identitatea cu cheia service_role (doar pe server), găsește legăturile active și trimite prin Expo Push.
  */
 import { createClient } from "@supabase/supabase-js";
+import { sendPush } from "../../src/server/push";
 
 const URL = process.env.SUPABASE_URL ?? "https://boxyorzzmvjezaspestt.supabase.co";
 
@@ -24,6 +25,6 @@ export async function POST(request: Request): Promise<Response> {
     return { to: l.child_push_token as string, sound: "default", title: b.title?.[lang] ?? "Diabetoline", body: b.text![lang], data: { kind: b.kind ?? "alert" } };
   });
   if (!msgs.length) return Response.json({ ok: true, sent: 0 });
-  const r = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(msgs) });
-  return Response.json({ ok: r.ok, sent: msgs.length });
+  const r = await sendPush(msgs);
+  return Response.json({ ok: r.ok, sent: r.data.filter((d) => d.status === "ok").length });
 }

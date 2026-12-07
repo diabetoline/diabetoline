@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import Constants from "expo-constants";
+import { getPushToken } from "../pushToken";
 import { ensureUser, supabase } from "./client";
 import type { Lang } from "../i18n";
 
@@ -13,8 +13,7 @@ export async function registerParentPush(linkIds: string[], lang: Lang): Promise
     const perm = await Notifications.getPermissionsAsync();
     const granted = perm.granted || (await Notifications.requestPermissionsAsync()).granted;
     if (!granted) return false;
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    const token = await getPushToken(); if (!token) return false;
     await ensureUser();
     const { error } = await supabase().from("links").update({ parent_push_token: token, parent_lang: lang }).in("id", linkIds);
     return !error;

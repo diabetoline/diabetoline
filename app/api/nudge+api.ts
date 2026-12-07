@@ -5,6 +5,7 @@
  * O singură alertă pe legătură la cel mult 3 zile, ca să nu devină sâcâitoare. Fără secret: apelurile repetate nu trimit nimic în plus.
  */
 import { createClient } from "@supabase/supabase-js";
+import { sendPush, type PushMsg } from "../../src/server/push";
 
 const URL = process.env.SUPABASE_URL ?? "https://boxyorzzmvjezaspestt.supabase.co";
 const DAY = 864e5;
@@ -21,7 +22,7 @@ export async function POST(): Promise<Response> {
   const admin = createClient(URL, key, { auth: { persistSession: false } });
   const { data: links, error } = await admin.from("links").select("id, parent_id, parent_name, child_push_token, child_lang, last_nudge").eq("status", "active").not("child_push_token", "is", null);
   if (error) return Response.json({ ok: false, reason: error.message }, { status: 500 });
-  const now = Date.now(); const msgs: object[] = []; const updates: { id: string; kind: string }[] = [];
+  const now = Date.now(); const msgs: PushMsg[] = []; const updates: { id: string; kind: string }[] = [];
   for (const l of links ?? []) {
     if (l.last_nudge && now - new Date(l.last_nudge as string).getTime() < 3 * DAY) continue;
     const since = new Date(now - 3 * DAY).toISOString();
@@ -38,8 +39,8 @@ export async function POST(): Promise<Response> {
     updates.push({ id: l.id as string, kind });
   }
   if (msgs.length) {
-    const r = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(msgs) });
-    if (!r.ok) return Response.json({ ok: false, reason: "push_failed" }, { status: 502 });
+    const r = await sendPush(msgs);
+    if (!r.data.some((d) => d.status === "ok")) return Response.json({ ok: false, reason: "push_failed" }, { status: 502 });
     for (const u of updates) await admin.from("links").update({ last_nudge: new Date(now).toISOString(), last_nudge_kind: u.kind }).eq("id", u.id);
   }
   return Response.json({ ok: true, sent: msgs.length, checked: (links ?? []).length });

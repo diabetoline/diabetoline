@@ -3,6 +3,7 @@
  * îi trimitem un singur push „cutia se termină” cu comanda dintr-o apăsare. Intră în limita de 2 oferte/săptămână.
  */
 import { createClient } from "@supabase/supabase-js";
+import { sendPush } from "../../src/server/push";
 const URL = process.env.SUPABASE_URL ?? "https://boxyorzzmvjezaspestt.supabase.co";
 const DAY = 864e5;
 const CURALIN = new Set([44579711811850, 44579712205066]);
@@ -26,7 +27,7 @@ export async function POST(): Promise<Response> {
     if (tk?.token && tk.offers !== false && (recent ?? 0) < 2) {
       const lang = (tk.lang === "en" || tk.lang === "de" ? tk.lang : "ro") as "ro" | "en" | "de";
       try {
-        const r = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify([{ to: tk.token, title: TITLE[lang], body: BODY[lang], sound: "default", channelId: "reminders", data: { kind: "offer", url: CURALIN_URL, id: "reorder-curalin" } }]) });
+        const r = await sendPush([{ to: tk.token, title: TITLE[lang], body: BODY[lang], sound: "default", channelId: "reminders", data: { kind: "offer", url: CURALIN_URL, id: "reorder-curalin" } }]);
         if (r.ok) { sent++; await db.from("offer_sends").insert({ device: o.device, offer: "reorder-curalin" }); }
       } catch {}
     }

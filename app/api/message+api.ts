@@ -3,6 +3,7 @@
  * Primește { token: <jwt Supabase>, linkId, body, from: <numele expeditorului> }.
  */
 import { createClient } from "@supabase/supabase-js";
+import { sendPush } from "../../src/server/push";
 
 const URL = process.env.SUPABASE_URL ?? "https://boxyorzzmvjezaspestt.supabase.co";
 const TITLE: Record<string, (n: string) => string> = { ro: (n) => `Mesaj de la ${n}`, en: (n) => `Message from ${n}`, de: (n) => `Nachricht von ${n}` };
@@ -27,6 +28,6 @@ export async function POST(request: Request): Promise<Response> {
   const from = (b.from || (isParent ? l.parent_name : l.child_name) || "Diabetoline").slice(0, 40);
   if (!to) return Response.json({ ok: true, sent: 0 });
   const msg = { to, sound: "default", title: (TITLE[lang] ?? TITLE.en)(from), body: b.body.slice(0, 200), data: { kind: "message", linkId: b.linkId } };
-  const r = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify([msg]) });
-  return Response.json({ ok: r.ok, sent: 1 });
+  const r = await sendPush([msg]);
+  return Response.json({ ok: r.ok, sent: r.ok ? 1 : 0 });
 }

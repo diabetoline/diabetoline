@@ -9,6 +9,7 @@
  * GET → câți ar primi și 3 exemple de text, fără să trimită.
  */
 import { admin } from "./community+api";
+import { sendPush } from "../../src/server/push";
 
 const T: Record<string, { title: string; withPost: (n: string, q: string) => string; generic: string[] }> = {
   ro: { title: "Comunitatea Diabetoline", withPost: (n, q) => `${n}: „${q}” — tu ce ai găsit azi?`, generic: ["Ce ai găsit bun la raft săptămâna asta? Spune-le și celorlalți 😊", "Ce ai mâncat azi? O poză la farfurie îi ajută pe alții să aleagă.", "Oamenii din comunitate așteaptă și părerea ta: scanează un produs și spune ce ai găsit."] },
@@ -49,8 +50,7 @@ async function run(dry: boolean) {
   for (let i = 0; i < msgs.length; i += 100) {
     const chunk = msgs.slice(i, i + 100); const devs = targets.slice(i, i + 100);
     try {
-      const res = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(chunk) });
-      const j = (await res.json().catch(() => ({}))) as { data?: { status: string; message?: string }[] };
+      const j = await sendPush(chunk);
       const ok = devs.filter((_, k) => j.data?.[k]?.status === "ok"); sent += ok.length;
       for (const [k, d] of (j.data ?? []).entries()) if (d.status !== "ok" && errors.length < 10) errors.push(`${devs[k].device}: ${d.message ?? d.status}`);
       if (ok.length) await db.from("events").insert(ok.map((r) => ({ device: r.device, name: "community_nudge", props: { lang: r.lang, country: r.country } })));
