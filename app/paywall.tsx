@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Alert, Platform, ScrollView, Text, View } from "react-native";
+import { Alert, Linking, Platform, ScrollView, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { trialDaysLeft } from "../src/money";
 import { PAYMENTS_LIVE } from "../src/access";
 import { fetchPlans, purchase, restore, type Plan } from "../src/billing";
 import { useStore } from "../src/store";
+import { EULA_URL, privacyUrl } from "../src/i18n";
 import { track } from "../src/analytics";
 import { useTheme } from "../src/theme";
 import { Icon } from "../src/ui/Icon";
@@ -78,6 +79,8 @@ export default function Paywall() {
             <Text style={{ color: year.intro ? t.accent : t.ink, fontSize: 30 * k, fontWeight: "800", textAlign: "center" }}>{year.intro ? s.pay_first_year(year.intro) : s.pay_year(year.price)}</Text>
             <Text style={{ color: t.muted, fontSize: 15 * k, textAlign: "center" }}>{year.intro ? s.pay_then(year.price) : `${perMonth(year.price) ? s.pay_per_month(perMonth(year.price)!) + " · " : ""}${s.pay_cancel_short}`}</Text>
             <Text style={{ color: t.muted, fontSize: 15 * k }}>{s.pay_family}</Text>
+            {/* Apple 3.1.2(c), 7 dec 2026: titlul, durata și prețul fiecărui abonament, în aplicație */}
+            <Text style={{ color: t.muted, fontSize: 13 * k, textAlign: "center" }}>{s.pay_sub_title_year} · {year.price}{month ? `\n${s.pay_sub_title_month} · ${month.price}` : ""}</Text>
           </View>
         )}
         {locked || offer || from === "welcome_pay" || from === "trial_home" ? (
@@ -95,6 +98,11 @@ export default function Paywall() {
         {/* 26 nov 2026: 3 oameni au deschis fereastra Google Play și au închis-o — probabil fără card; spunem de factura de telefon și de copil */}
         {PAYMENTS_LIVE && year && <Hint style={{ textAlign: "center" }}>{Platform.OS === "ios" ? s.pay_how_ios : s.pay_how_android}</Hint>}
         <Hint style={{ textAlign: "center" }}>{s.pay_free_note}</Hint>
+        {/* linkuri funcționale la EULA și confidențialitate (Apple 3.1.2(c)) */}
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 18, flexWrap: "wrap" }}>
+          <Text onPress={() => Linking.openURL(EULA_URL)} style={{ color: t.accent, fontSize: 14 * k, textDecorationLine: "underline", padding: 4 }}>{s.pay_terms}</Text>
+          <Text onPress={() => Linking.openURL(privacyUrl[state.lang])} style={{ color: t.accent, fontSize: 14 * k, textDecorationLine: "underline", padding: 4 }}>{s.pay_privacy}</Text>
+        </View>
         {PAYMENTS_LIVE && <Text onPress={busy ? undefined : doRestore} style={{ color: t.accent, fontSize: 15 * k, textAlign: "center", padding: 8, textDecorationLine: "underline" }}>{s.pay_restore}</Text>}
       </ScrollView>
     </SafeAreaView>
